@@ -2,6 +2,7 @@ import Link from 'next/link';
 import HeroSection from '@/components/home/HeroSection';
 import StatsSection from '@/components/home/StatsSection';
 import ShowcaseModals from '@/components/home/ShowcaseModals';
+import InternshipPlacementsSection from '@/components/home/InternshipPlacementsSection';
 
 export default function HomePage() {
   return (
@@ -190,6 +191,8 @@ export default function HomePage() {
       </section>
 
       <ShowcaseModals />
+
+      <InternshipPlacementsSection />
 
       {/* CTA Section */}
       <section className="section" style={{ padding: 0 }}>

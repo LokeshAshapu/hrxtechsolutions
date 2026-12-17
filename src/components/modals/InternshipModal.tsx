@@ -60,32 +60,32 @@ export default function InternshipModal() {
         if (e.target === e.currentTarget) closeModal();
       }}
     >
-      <div className="modal-content" style={{ maxWidth: '500px' }}>
-        <button type="button" className="modal-close-btn" onClick={closeModal} aria-label="Close">
+      <div className="modal-content" style={{ maxWidth: '480px', padding: '1.75rem 2rem' }}>
+        <button type="button" className="modal-close-btn" style={{ top: '1rem', right: '1.25rem', fontSize: '1.35rem' }} onClick={closeModal} aria-label="Close">
           &times;
         </button>
-        <h3 style={{ fontFamily: 'var(--font-heading)', fontSize: '1.75rem', marginBottom: '1rem' }}>
+        <h3 style={{ fontFamily: 'var(--font-heading)', fontSize: '1.35rem', marginBottom: '0.35rem' }}>
           Apply for Internship
         </h3>
-        <p style={{ color: 'var(--text-secondary)', marginBottom: '1.5rem' }}>
+        <p style={{ color: 'var(--text-secondary)', fontSize: '0.85rem', marginBottom: '0.9rem', lineHeight: 1.45 }}>
           Join HRX Tech Solutions. Submit your details below to apply for our internship program.
         </p>
 
         <form id="internship-form" className="contact-form" style={{ textAlign: 'left' }} onSubmit={handleSubmit}>
           <input type="text" name="website" style={{ display: 'none' }} tabIndex={-1} autoComplete="off" />
 
-          <div className="form-group" style={{ marginBottom: '1rem' }}>
-            <label className="form-label" htmlFor="intern-name">Full Name *</label>
-            <input type="text" id="intern-name" name="Name" className="form-control" placeholder="Jane Doe" required />
+          <div className="form-group" style={{ marginBottom: '0.65rem' }}>
+            <label className="form-label" htmlFor="intern-name" style={{ fontSize: '0.78rem', marginBottom: '0.25rem' }}>Full Name *</label>
+            <input type="text" id="intern-name" name="Name" className="form-control" placeholder="Jane Doe" required style={{ padding: '0.55rem 0.9rem', fontSize: '0.85rem' }} />
           </div>
 
-          <div className="form-group" style={{ marginBottom: '1rem' }}>
-            <label className="form-label" htmlFor="intern-email">Email Address *</label>
-            <input type="email" id="intern-email" name="Email" className="form-control" placeholder="jane@example.com" required />
+          <div className="form-group" style={{ marginBottom: '0.65rem' }}>
+            <label className="form-label" htmlFor="intern-email" style={{ fontSize: '0.78rem', marginBottom: '0.25rem' }}>Email Address *</label>
+            <input type="email" id="intern-email" name="Email" className="form-control" placeholder="jane@example.com" required style={{ padding: '0.55rem 0.9rem', fontSize: '0.85rem' }} />
           </div>
 
-          <div className="form-group" style={{ marginBottom: '1rem' }}>
-            <label className="form-label" htmlFor="intern-role">Role of Interest *</label>
+          <div className="form-group" style={{ marginBottom: '0.65rem' }}>
+            <label className="form-label" htmlFor="intern-role" style={{ fontSize: '0.78rem', marginBottom: '0.25rem' }}>Role of Interest *</label>
             <select
               id="intern-role"
               name="Role"
@@ -96,7 +96,8 @@ export default function InternshipModal() {
                 background: 'var(--bg-card)',
                 border: '1px solid var(--border-glass)',
                 color: 'var(--text-primary)',
-                padding: '0.85rem 1.2rem',
+                padding: '0.55rem 0.9rem',
+                fontSize: '0.85rem',
                 borderRadius: '8px',
                 width: '100%',
               }}
@@ -109,8 +110,8 @@ export default function InternshipModal() {
             </select>
           </div>
 
-          <div className="form-group" style={{ marginBottom: '1rem' }}>
-            <label className="form-label" htmlFor="intern-resume">Resume / CV *</label>
+          <div className="form-group" style={{ marginBottom: '0.65rem' }}>
+            <label className="form-label" htmlFor="intern-resume" style={{ fontSize: '0.78rem', marginBottom: '0.25rem' }}>Resume / CV *</label>
             <input
               type="file"
               id="intern-resume"
@@ -122,29 +123,31 @@ export default function InternshipModal() {
                 background: 'var(--bg-card)',
                 border: '1px solid var(--border-glass)',
                 color: 'var(--text-primary)',
-                padding: '0.6rem',
+                padding: '0.45rem 0.75rem',
+                fontSize: '0.82rem',
                 borderRadius: '8px',
                 width: '100%',
               }}
             />
           </div>
 
-          <div className="form-group" style={{ marginBottom: '1.5rem' }}>
-            <label className="form-label" htmlFor="intern-message">Why do you want to join us? *</label>
+          <div className="form-group" style={{ marginBottom: '0.9rem' }}>
+            <label className="form-label" htmlFor="intern-message" style={{ fontSize: '0.78rem', marginBottom: '0.25rem' }}>Why do you want to join us? *</label>
             <textarea
               id="intern-message"
               name="Message"
               className="form-control"
-              rows={4}
+              rows={2}
               placeholder="Tell us a little about yourself..."
               required
+              style={{ padding: '0.55rem 0.9rem', fontSize: '0.85rem' }}
             ></textarea>
           </div>
 
           <button
             type="submit"
             className="btn-premium btn-primary"
-            style={{ width: '100%', justifyContent: 'center' }}
+            style={{ width: '100%', justifyContent: 'center', padding: '0.75rem 1.4rem', fontSize: '0.82rem' }}
             disabled={submitting}
           >
             {submitting ? (
