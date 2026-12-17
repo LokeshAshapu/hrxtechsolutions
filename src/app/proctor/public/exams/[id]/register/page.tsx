@@ -1,12 +1,9 @@
-'use client';
+import ClientPage from './ClientPage';
 
-import { useEffect } from 'react';
-import { useRouter } from 'next/navigation';
+export function generateStaticParams() {
+  return [{ id: 'index' }];
+}
 
-export default function PublicExamRegisterRedirectPage() {
-  const router = useRouter();
-  useEffect(() => {
-    router.replace('/proctor/login');
-  }, [router]);
-  return null;
+export default function Page() {
+  return <ClientPage />;
 }
