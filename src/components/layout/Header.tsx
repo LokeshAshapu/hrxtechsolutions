@@ -107,12 +107,6 @@ export default function Header() {
           >
             <i className={theme === 'dark' ? 'fas fa-sun' : 'fas fa-moon'}></i>
           </button>
-          <Link
-            href="/proctor"
-            className="btn-premium btn-secondary nav-cta-btn"
-          >
-            <i className="fas fa-shield-halved"></i> Proctor Exam
-          </Link>
           <Link href="/contact" className="btn-premium btn-primary nav-cta-btn">
             Get In Touch
           </Link>

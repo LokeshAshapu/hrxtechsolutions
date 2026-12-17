@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useEffect, useState } from 'react';
 
 export default function FloatingActions() {
@@ -36,6 +37,14 @@ export default function FloatingActions() {
       <a href="mailto:hr@hrxtechsolutions.com" className="floating-btn" aria-label="Email Us">
         <i className="fas fa-envelope"></i>
       </a>
+      <Link
+        href="/proctor"
+        className="floating-btn"
+        title="HRX Proctor Exam"
+        aria-label="HRX Proctor Exam"
+      >
+        <i className="fas fa-shield-halved"></i>
+      </Link>
       <a
         href="#"
         id="back-to-top"

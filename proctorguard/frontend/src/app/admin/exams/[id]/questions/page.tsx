@@ -13,7 +13,10 @@ import {
   AlertCircle,
   Users,
   Sparkles,
+  Pencil,
+  X,
 } from 'lucide-react';
+import CodeSandboxEditor, { CODING_TEMPLATES, CodingLanguage } from '@/components/CodeSandboxEditor';
 import api from '@/lib/api';
 
 interface QuestionOption {
@@ -60,6 +63,14 @@ export default function ExamQuestionsPage() {
   const [options, setOptions] = useState<QuestionOption[]>(DEFAULT_OPTIONS);
   const [correctAnswer, setCorrectAnswer] = useState('A');
   const [explanation, setExplanation] = useState('');
+  const [codingLanguage, setCodingLanguage] = useState<'javascript' | 'typescript' | 'python' | 'java' | 'c' | 'cpp'>('javascript');
+  const [codingFunctionName, setCodingFunctionName] = useState('');
+  const [codingRequiredLogic, setCodingRequiredLogic] = useState('');
+  const [codingStarterCode, setCodingStarterCode] = useState('// Read input from stdin and print output\n');
+  const [codingTestCases, setCodingTestCases] = useState<Array<{ input: string; expectedOutput: string }>>([
+    { input: '', expectedOutput: '' },
+  ]);
+  const [editingQuestionId, setEditingQuestionId] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
   // Bulk import state
@@ -95,6 +106,76 @@ export default function ExamQuestionsPage() {
     setOptions((prev) => prev.map((opt, i) => (i === idx ? { ...opt, text: val } : opt)));
   };
 
+  const resetQuestionForm = () => {
+    setEditingQuestionId(null);
+    setText('');
+    setCategory('General');
+    setMarks(1);
+    setNegativeMarks(0);
+    setOptions(DEFAULT_OPTIONS.map((o) => ({ ...o, text: '' })));
+    setCorrectAnswer(type === 'TRUE_FALSE' ? 'TRUE' : 'A');
+    setExplanation('');
+    setCodingFunctionName('');
+    setCodingRequiredLogic('');
+    setCodingTestCases([{ input: '', expectedOutput: '' }]);
+  };
+
+  const handleStartEdit = (q: any) => {
+    const qId = String(q._id || q.id || '');
+    if (!qId) return;
+    setError(null);
+    setSuccessMsg(null);
+    setEditingQuestionId(qId);
+    const qType = String(q.type || 'SINGLE_CHOICE');
+    setType(qType);
+    setText(String(q.text || ''));
+    setCategory(String(q.category || 'General'));
+    setMarks(Number(q.marks) || 1);
+    setNegativeMarks(Number(q.negativeMarks) || 0);
+
+    const existingOpts: QuestionOption[] = Array.isArray(q.options) ? q.options : [];
+    const paddedOpts = DEFAULT_OPTIONS.map((def, idx) => {
+      const found = existingOpts.find((o) => String(o.id) === def.id) || existingOpts[idx];
+      return { id: def.id, text: found?.text ? String(found.text) : '' };
+    });
+    setOptions(paddedOpts);
+
+    if (qType === 'CODING') {
+      const cfg = typeof q.correctAnswer === 'object' && q.correctAnswer !== null ? q.correctAnswer : {};
+      const lang = (['javascript', 'typescript', 'python', 'java', 'c', 'cpp'].includes(
+        String(cfg.language || q.topic || '').toLowerCase()
+      )
+        ? String(cfg.language || q.topic).toLowerCase()
+        : 'javascript') as CodingLanguage;
+      setCodingLanguage(lang);
+      setCodingFunctionName(String(cfg.functionName || ''));
+      setCodingRequiredLogic(String(cfg.requiredLogic || ''));
+      setCodingStarterCode(String(cfg.starterCode || q.explanation || CODING_TEMPLATES[lang] || ''));
+      const tcs = Array.isArray(cfg.testCases) && cfg.testCases.length > 0
+        ? cfg.testCases.map((tc: any) => ({
+            input: String(tc?.input || ''),
+            expectedOutput: String(tc?.expectedOutput || ''),
+          }))
+        : [{ input: '', expectedOutput: '' }];
+      setCodingTestCases(tcs);
+      setCorrectAnswer('');
+    } else if (qType === 'MULTIPLE_CHOICE') {
+      setCorrectAnswer(
+        Array.isArray(q.correctAnswer)
+          ? q.correctAnswer.map((v: any) => String(v).trim().toUpperCase()).join(',')
+          : String(q.correctAnswer || '')
+      );
+      setExplanation(String(q.explanation || ''));
+    } else {
+      setCorrectAnswer(String(q.correctAnswer ?? ''));
+      setExplanation(String(q.explanation || ''));
+    }
+
+    if (typeof window !== 'undefined') {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  };
+
   const handleAddQuestion = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
@@ -118,6 +199,32 @@ export default function ExamQuestionsPage() {
       setError('Please provide at least 2 options for choice questions.');
       return;
     }
+    if (type === 'MULTIPLE_CHOICE') {
+      const selectedCorr = correctAnswer
+        .split(',')
+        .map((s) => s.trim().toUpperCase())
+        .filter(Boolean);
+      if (selectedCorr.length === 0) {
+        setError('Please select at least one correct option for MAQ.');
+        return;
+      }
+    } else if (type === 'CODING') {
+      const validCases = codingTestCases.filter((tc) => tc.expectedOutput.trim() !== '');
+      if (validCases.length === 0) {
+        setError('Please add at least one test case with an expected output.');
+        return;
+      }
+    } else if (type !== 'LONG_TEXT' && !correctAnswer.trim()) {
+      setError('Please enter the correct answer.');
+      return;
+    }
+
+    const validCodingCases =
+      type === 'CODING'
+        ? codingTestCases
+            .filter((tc) => tc.expectedOutput.trim() !== '')
+            .map((tc) => ({ input: tc.input, expectedOutput: tc.expectedOutput.trim() }))
+        : [];
 
     setSubmitting(true);
     try {
@@ -128,21 +235,37 @@ export default function ExamQuestionsPage() {
         marks: Number(marks) || 1,
         negativeMarks: Number(negativeMarks) || 0,
         options: cleanOptions,
+        topic: type === 'CODING' ? codingLanguage : undefined,
         correctAnswer:
           type === 'MULTIPLE_CHOICE'
             ? correctAnswer.split(',').map((s) => s.trim().toUpperCase()).filter(Boolean)
-            : correctAnswer.trim(),
-        explanation: explanation.trim() || undefined,
+            : type === 'CODING'
+              ? {
+                  language: codingLanguage,
+                  starterCode: codingStarterCode,
+                  functionName: codingFunctionName.trim() || undefined,
+                  requiredLogic: codingRequiredLogic.trim() || undefined,
+                  testCases: validCodingCases,
+                }
+              : correctAnswer.trim(),
+        explanation: type === 'CODING' ? codingStarterCode : explanation.trim() || undefined,
       };
-      const res = await api.post(`/admin/exams/${examId}/questions`, payload);
-      setQuestions((prev) => [...prev, res.data.question]);
-      setText('');
-      setOptions(DEFAULT_OPTIONS.map((o) => ({ ...o, text: '' })));
-      setCorrectAnswer(type === 'TRUE_FALSE' ? 'TRUE' : 'A');
-      setExplanation('');
-      setSuccessMsg('Question added successfully.');
+      if (editingQuestionId) {
+        const res = await api.patch(`/admin/questions/${editingQuestionId}`, payload);
+        const updatedQ = res.data.question;
+        setQuestions((prev) =>
+          prev.map((item) => ((item._id || item.id) === editingQuestionId ? updatedQ : item))
+        );
+        resetQuestionForm();
+        setSuccessMsg('Question updated successfully.');
+      } else {
+        const res = await api.post(`/admin/exams/${examId}/questions`, payload);
+        setQuestions((prev) => [...prev, res.data.question]);
+        resetQuestionForm();
+        setSuccessMsg('Question added successfully.');
+      }
     } catch (err: any) {
-      setError(err?.response?.data?.message || 'Failed to add question.');
+      setError(err?.response?.data?.message || (editingQuestionId ? 'Failed to update question.' : 'Failed to add question.'));
     } finally {
       setSubmitting(false);
     }
@@ -250,7 +373,7 @@ export default function ExamQuestionsPage() {
 
           <Link
             href={`/admin/exams/${examId}/assign`}
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-cyan-600 hover:bg-cyan-700 text-white text-sm font-bold transition-colors shadow-xs"
+            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#0072B1] hover:bg-[#005A8D] text-white text-sm font-bold transition-colors shadow-xs"
           >
             <Users className="w-4 h-4" />
             Assign Candidates
@@ -281,9 +404,28 @@ export default function ExamQuestionsPage() {
             >
               <div className="flex items-center justify-between border-b border-neutral-100 pb-3">
                 <h2 className="text-base font-bold text-neutral-950 flex items-center gap-2">
-                  <Plus className="w-4 h-4 text-cyan-600" />
-                  Add Question
+                  {editingQuestionId ? (
+                    <>
+                      <Pencil className="w-4 h-4 text-[#0072B1]" />
+                      Edit Question
+                    </>
+                  ) : (
+                    <>
+                      <Plus className="w-4 h-4 text-[#0072B1]" />
+                      Add Question
+                    </>
+                  )}
                 </h2>
+                {editingQuestionId && (
+                  <button
+                    type="button"
+                    onClick={resetQuestionForm}
+                    className="inline-flex items-center gap-1 text-xs font-semibold text-neutral-500 hover:text-neutral-900 cursor-pointer"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                    Cancel
+                  </button>
+                )}
               </div>
 
               <div className="grid grid-cols-2 gap-3">
@@ -298,11 +440,13 @@ export default function ExamQuestionsPage() {
                     }}
                     className="w-full px-3 py-2 text-sm border border-neutral-200 rounded-xl bg-white text-neutral-900 focus:outline-none focus:border-neutral-950"
                   >
-                    <option value="SINGLE_CHOICE">Single Choice</option>
-                    <option value="MULTIPLE_CHOICE">Multiple Choice</option>
+                    <option value="SINGLE_CHOICE">MCQ (Single Choice)</option>
+                    <option value="MULTIPLE_CHOICE">MAQ (Multiple Answers)</option>
                     <option value="TRUE_FALSE">True / False</option>
-                    <option value="NUMERIC">Numeric</option>
-                    <option value="SHORT_TEXT">Short Text</option>
+                    <option value="SHORT_TEXT">Text Input (Short Answer)</option>
+                    <option value="LONG_TEXT">Text Input (Paragraph)</option>
+                    <option value="NUMERIC">Numeric Input</option>
+                    <option value="CODING">Coding (JS / Python)</option>
                   </select>
                 </div>
                 <div>
@@ -372,8 +516,14 @@ export default function ExamQuestionsPage() {
                     className="w-full px-3 py-2 text-sm border border-neutral-200 rounded-xl bg-white text-neutral-900 focus:outline-none focus:border-neutral-950"
                   />
                 </div>
-                <div className="col-span-1">
-                  <label className="block text-xs font-semibold text-neutral-700 mb-1">Correct</label>
+                <div className={type === 'SINGLE_CHOICE' || type === 'TRUE_FALSE' ? 'col-span-1' : 'col-span-3'}>
+                  <label className="block text-xs font-semibold text-neutral-700 mb-1">
+                    {type === 'MULTIPLE_CHOICE'
+                      ? 'Correct Options (Select all that apply)'
+                      : type === 'LONG_TEXT'
+                        ? 'Expected Keywords / Reference Answer (optional, comma-separated)'
+                        : 'Correct Answer'}
+                  </label>
                   {type === 'SINGLE_CHOICE' ? (
                     <select
                       value={correctAnswer}
@@ -386,6 +536,35 @@ export default function ExamQuestionsPage() {
                         </option>
                       ))}
                     </select>
+                  ) : type === 'MULTIPLE_CHOICE' ? (
+                    <div className="flex flex-wrap gap-2">
+                      {options.map((o) => {
+                        const selectedList = correctAnswer
+                          .split(',')
+                          .map((s) => s.trim().toUpperCase())
+                          .filter(Boolean);
+                        const isChecked = selectedList.includes(o.id);
+                        return (
+                          <button
+                            key={o.id}
+                            type="button"
+                            onClick={() => {
+                              const next = isChecked
+                                ? selectedList.filter((id) => id !== o.id)
+                                : [...selectedList, o.id].sort();
+                              setCorrectAnswer(next.join(','));
+                            }}
+                            className={`px-3 py-1.5 rounded-lg text-xs font-bold border transition-colors cursor-pointer ${
+                              isChecked
+                                ? 'bg-[#0072B1] border-[#0072B1] text-white'
+                                : 'bg-white border-neutral-200 text-neutral-700 hover:bg-neutral-50'
+                            }`}
+                          >
+                            {o.id}
+                          </button>
+                        );
+                      })}
+                    </div>
                   ) : type === 'TRUE_FALSE' ? (
                     <select
                       value={correctAnswer}
@@ -395,13 +574,141 @@ export default function ExamQuestionsPage() {
                       <option value="TRUE">TRUE</option>
                       <option value="FALSE">FALSE</option>
                     </select>
+                  ) : type === 'LONG_TEXT' ? (
+                    <textarea
+                      rows={2}
+                      value={correctAnswer}
+                      onChange={(e) => setCorrectAnswer(e.target.value)}
+                      placeholder="e.g. oop | object oriented, encapsulation, polymorphism"
+                      className="w-full px-3 py-2 text-sm border border-neutral-200 rounded-xl bg-white text-neutral-900 focus:outline-none focus:border-neutral-950"
+                    />
+                  ) : type === 'CODING' ? (
+                    <div className="space-y-3 bg-neutral-50 border border-neutral-200 rounded-xl p-3">
+                      <div>
+                        <label className="block text-[11px] font-semibold text-neutral-700 mb-1">
+                          Default Language
+                        </label>
+                        <select
+                          value={codingLanguage}
+                          onChange={(e) => {
+                            const lang = e.target.value as CodingLanguage;
+                            setCodingLanguage(lang);
+                            setCodingStarterCode(CODING_TEMPLATES[lang] || '');
+                          }}
+                          className="w-full px-3 py-1.5 text-xs border border-neutral-200 rounded-lg bg-white text-neutral-900"
+                        >
+                          <option value="javascript">JavaScript (Node.js)</option>
+                          <option value="typescript">TypeScript</option>
+                          <option value="python">Python 3</option>
+                          <option value="java">Java (JDK 17)</option>
+                          <option value="c">C (GCC)</option>
+                          <option value="cpp">C++ (G++)</option>
+                        </select>
+                      </div>
+                      <div className="grid grid-cols-2 gap-2">
+                        <div>
+                          <label className="block text-[11px] font-semibold text-neutral-700 mb-1">
+                            Function Name (optional)
+                          </label>
+                          <input
+                            type="text"
+                            value={codingFunctionName}
+                            onChange={(e) => setCodingFunctionName(e.target.value)}
+                            placeholder="e.g. solve (blank = stdin)"
+                            className="w-full px-2.5 py-1.5 text-xs font-mono border border-neutral-200 rounded-lg bg-white text-neutral-900"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-[11px] font-semibold text-neutral-700 mb-1">
+                            Required Logic (optional)
+                          </label>
+                          <input
+                            type="text"
+                            value={codingRequiredLogic}
+                            onChange={(e) => setCodingRequiredLogic(e.target.value)}
+                            placeholder="e.g. loop, recursion"
+                            className="w-full px-2.5 py-1.5 text-xs border border-neutral-200 rounded-lg bg-white text-neutral-900"
+                          />
+                        </div>
+                      </div>
+                      <div>
+                        <label className="block text-[11px] font-semibold text-neutral-700 mb-1">
+                          Starter Code (shown to candidate)
+                        </label>
+                        <CodeSandboxEditor
+                          language={codingLanguage}
+                          value={codingStarterCode}
+                          height="180px"
+                          onChange={(val) => setCodingStarterCode(val)}
+                        />
+                      </div>
+                      <div className="space-y-2">
+                        <div className="flex items-center justify-between">
+                          <label className="text-[11px] font-semibold text-neutral-700">
+                            Test Cases (stdin → expected stdout)
+                          </label>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setCodingTestCases((prev) => [...prev, { input: '', expectedOutput: '' }])
+                            }
+                            className="text-[11px] font-bold text-[#0072B1] hover:underline cursor-pointer"
+                          >
+                            + Add Case
+                          </button>
+                        </div>
+                        {codingTestCases.map((tc, tcIdx) => (
+                          <div key={tcIdx} className="grid grid-cols-2 gap-2 items-center">
+                            <input
+                              type="text"
+                              value={tc.input}
+                              onChange={(e) =>
+                                setCodingTestCases((prev) =>
+                                  prev.map((item, i) =>
+                                    i === tcIdx ? { ...item, input: e.target.value } : item
+                                  )
+                                )
+                              }
+                              placeholder={`Input ${tcIdx + 1} (stdin)`}
+                              className="px-2.5 py-1.5 text-xs font-mono border border-neutral-200 rounded-lg bg-white text-neutral-900"
+                            />
+                            <div className="flex items-center gap-1">
+                              <input
+                                type="text"
+                                value={tc.expectedOutput}
+                                onChange={(e) =>
+                                  setCodingTestCases((prev) =>
+                                    prev.map((item, i) =>
+                                      i === tcIdx ? { ...item, expectedOutput: e.target.value } : item
+                                    )
+                                  )
+                                }
+                                placeholder={`Expected output ${tcIdx + 1}`}
+                                className="flex-1 min-w-0 px-2.5 py-1.5 text-xs font-mono border border-neutral-200 rounded-lg bg-white text-neutral-900"
+                              />
+                              {codingTestCases.length > 1 && (
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setCodingTestCases((prev) => prev.filter((_, i) => i !== tcIdx))
+                                  }
+                                  className="text-rose-500 hover:text-rose-700 text-xs font-bold px-1 cursor-pointer"
+                                >
+                                  ×
+                                </button>
+                              )}
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
                   ) : (
                     <input
                       type="text"
                       required
                       value={correctAnswer}
                       onChange={(e) => setCorrectAnswer(e.target.value)}
-                      placeholder={type === 'MULTIPLE_CHOICE' ? 'A,B' : 'Answer'}
+                      placeholder={type === 'NUMERIC' ? 'e.g. 42' : 'Exact expected text answer'}
                       className="w-full px-3 py-2 text-sm border border-neutral-200 rounded-xl bg-white text-neutral-900 focus:outline-none focus:border-neutral-950"
                     />
                   )}
@@ -411,16 +718,22 @@ export default function ExamQuestionsPage() {
               <button
                 type="submit"
                 disabled={submitting}
-                className="w-full py-2.5 px-4 rounded-xl bg-cyan-600 hover:bg-cyan-700 text-white text-sm font-bold transition-colors disabled:opacity-60 cursor-pointer"
+                className="w-full py-2.5 px-4 rounded-xl bg-[#0072B1] hover:bg-[#005A8D] text-white text-sm font-bold transition-colors disabled:opacity-60 cursor-pointer"
               >
-                {submitting ? 'Adding Question...' : 'Add Question to Exam'}
+                {submitting
+                  ? editingQuestionId
+                    ? 'Saving Changes...'
+                    : 'Adding Question...'
+                  : editingQuestionId
+                    ? 'Save Question Changes'
+                    : 'Add Question to Exam'}
               </button>
             </form>
 
             {/* Bulk Document / Text Parser */}
             <div className="bg-white rounded-2xl border border-neutral-200 p-6 shadow-xs space-y-4">
               <h2 className="text-base font-bold text-neutral-950 flex items-center gap-2">
-                <Upload className="w-4 h-4 text-cyan-600" />
+                <Upload className="w-4 h-4 text-[#0072B1]" />
                 Bulk Import (PDF / DOCX / Text)
               </h2>
               <input
@@ -451,7 +764,7 @@ export default function ExamQuestionsPage() {
                     type="button"
                     onClick={handleBulkImport}
                     disabled={importing}
-                    className="flex-1 py-2 px-3 rounded-xl bg-cyan-600 hover:bg-cyan-700 text-white text-xs font-bold transition-colors disabled:opacity-60 cursor-pointer"
+                    className="flex-1 py-2 px-3 rounded-xl bg-[#0072B1] hover:bg-[#005A8D] text-white text-xs font-bold transition-colors disabled:opacity-60 cursor-pointer"
                   >
                     {importing ? 'Importing...' : `Import All (${parsedPreview.length})`}
                   </button>
@@ -464,7 +777,7 @@ export default function ExamQuestionsPage() {
           <div className="lg:col-span-7 space-y-4">
             <div className="bg-white rounded-2xl border border-neutral-200 p-6 shadow-xs">
               <h2 className="text-base font-bold text-neutral-950 flex items-center gap-2 mb-4">
-                <FileText className="w-4 h-4 text-cyan-600" />
+                <FileText className="w-4 h-4 text-[#0072B1]" />
                 Exam Questions ({questions.length})
               </h2>
 
@@ -482,7 +795,11 @@ export default function ExamQuestionsPage() {
                     return (
                       <div
                         key={qId}
-                        className="p-4 rounded-xl border border-neutral-200 bg-neutral-50/50 space-y-2.5"
+                        className={`p-4 rounded-xl border space-y-2.5 transition-colors ${
+                          editingQuestionId === qId
+                            ? 'border-[#0072B1] ring-1 ring-[#0072B1] bg-[#EEF6FB]/40'
+                            : 'border-neutral-200 bg-neutral-50/50'
+                        }`}
                       >
                         <div className="flex items-start justify-between gap-3">
                           <div className="space-y-1">
@@ -500,14 +817,24 @@ export default function ExamQuestionsPage() {
                             </div>
                             <p className="text-sm font-semibold text-neutral-950">{q.text}</p>
                           </div>
-                          <button
-                            type="button"
-                            onClick={() => handleDeleteQuestion(qId)}
-                            className="p-1.5 rounded-lg text-neutral-400 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
-                            title="Delete question"
-                          >
-                            <Trash2 className="w-4 h-4" />
-                          </button>
+                          <div className="flex items-center gap-1 shrink-0">
+                            <button
+                              type="button"
+                              onClick={() => handleStartEdit(q)}
+                              className="p-1.5 rounded-lg text-neutral-400 hover:text-[#0072B1] hover:bg-[#EEF6FB] transition-colors cursor-pointer"
+                              title="Edit question"
+                            >
+                              <Pencil className="w-4 h-4" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteQuestion(qId)}
+                              className="p-1.5 rounded-lg text-neutral-400 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
+                              title="Delete question"
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </button>
+                          </div>
                         </div>
 
                         {Array.isArray(q.options) && q.options.length > 0 && (
@@ -534,9 +861,19 @@ export default function ExamQuestionsPage() {
                         )}
 
                         {(!q.options || q.options.length === 0) && (
-                          <p className="text-xs text-emerald-800 font-semibold">
-                            Correct Answer: {String(q.correctAnswer)}
-                          </p>
+                          <div className="text-xs text-emerald-800 font-semibold">
+                            {q.type === 'CODING' && typeof q.correctAnswer === 'object' && q.correctAnswer !== null ? (
+                              <div className="space-y-1">
+                                <p>
+                                  Coding ({q.correctAnswer.language || 'javascript'}) •{' '}
+                                  {Array.isArray(q.correctAnswer.testCases) ? q.correctAnswer.testCases.length : 0}{' '}
+                                  Test Case(s)
+                                </p>
+                              </div>
+                            ) : (
+                              <p>Correct Answer: {String(q.correctAnswer)}</p>
+                            )}
+                          </div>
                         )}
                       </div>
                     );

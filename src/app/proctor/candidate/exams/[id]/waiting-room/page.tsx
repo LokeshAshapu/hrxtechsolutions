@@ -39,6 +39,36 @@ export default function WaitingRoomPage() {
     setStarting(true);
     setError(null);
     try {
+      if (typeof navigator !== 'undefined' && !navigator.onLine) {
+        setError('You appear to be offline. A stable internet connection is required to start.');
+        return;
+      }
+      if (typeof window !== 'undefined' && (window.screen as any)?.isExtended) {
+        setError('External or secondary display detected. Please disconnect extra monitors before starting.');
+        return;
+      }
+      if (navigator.mediaDevices?.getUserMedia) {
+        let verifyStream: MediaStream | null = null;
+        try {
+          verifyStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
+          const vTrack = verifyStream.getVideoTracks()[0];
+          const aTrack = verifyStream.getAudioTracks()[0];
+          if (!vTrack || !aTrack) {
+            setError('Both webcam and microphone permissions are required to start the examination.');
+            return;
+          }
+          if (/obs|virtual|manycam|snap camera|xsplit|droidcam|iriun|epoccam|splitcam/i.test(vTrack.label || '')) {
+            setError(`Virtual camera (${vTrack.label}) is not permitted. Switch to a physical webcam.`);
+            return;
+          }
+        } catch {
+          setError('Camera and microphone permissions are required. Please allow access in your browser and try again.');
+          return;
+        } finally {
+          verifyStream?.getTracks().forEach((t) => t.stop());
+        }
+      }
+
       if (document.documentElement.requestFullscreen) {
         await document.documentElement.requestFullscreen().catch(() => {});
       }
@@ -57,12 +87,13 @@ export default function WaitingRoomPage() {
   };
 
   const instructionsList = [
-    'Please keep your camera and microphone turned on throughout the examination.',
-    'Fullscreen mode is mandatory. Exiting fullscreen, switching tabs, or leaving the window will be flagged with a snapshot.',
+    'Please keep your physical webcam and microphone turned on throughout the examination. Virtual cameras (e.g., OBS, ManyCam) are not permitted.',
+    'Single-display environment is mandatory: disconnect any external or secondary monitors before starting.',
+    'Keep your face centered and your gaze on the examination screen. Looking away repeatedly, leaving your seat, or having multiple faces in frame will be flagged.',
+    'Fullscreen mode is mandatory. Exiting fullscreen, switching tabs, losing window focus, right-clicking, or pressing developer/screen-capture shortcuts will be flagged with a snapshot.',
     'Mobile phones, secondary screens, and prohibited electronic devices are monitored by AI sensing and will trigger an evidence capture.',
     'External voices and suspicious background audio are continuously monitored and logged with a snapshot and reason.',
     'If a violation is detected, you will see an on-screen notice, and your exam will continue until you click Submit or the timer ends.',
-    'Official results and answer breakdowns will be released only after the administrator completes evaluation.',
     ...(exam?.instructions ? [exam.instructions] : []),
   ];
 
@@ -86,14 +117,14 @@ export default function WaitingRoomPage() {
           <div className="space-y-8">
             {/* Greeting Section */}
             <section className="space-y-3">
-              <div className="w-10 h-10 rounded-xl bg-cyan-50 border border-cyan-200/80 text-cyan-600 flex items-center justify-center">
+              <div className="w-10 h-10 rounded-xl bg-[#EEF6FB] border border-[#CBE6F6]/80 text-[#0072B1] flex items-center justify-center">
                 <Hand className="w-5 h-5" />
               </div>
               <h1 className="text-2xl sm:text-3xl font-bold text-neutral-950 tracking-tight">
                 Hello, {candidateName}!
               </h1>
               <div className="text-sm text-neutral-600 leading-relaxed space-y-1">
-                <p>Welcome to the HRX Proctor online assessment portal.</p>
+                <p>Welcome to the HRXam online assessment portal by HRX Tech Solutions.</p>
                 <p>
                   The next step of your assessment is an AI-proctored online examination. Please review the details and instructions carefully. Good luck!
                 </p>
@@ -152,7 +183,7 @@ export default function WaitingRoomPage() {
                   type="checkbox"
                   checked={agreed}
                   onChange={(e) => setAgreed(e.target.checked)}
-                  className="mt-0.5 h-4 w-4 rounded border-neutral-300 accent-cyan-600"
+                  className="mt-0.5 h-4 w-4 rounded border-neutral-300 accent-[#0072B1]"
                 />
                 <span className="text-xs text-neutral-600 font-medium">
                   I agree to enable fullscreen mode, webcam, and microphone monitoring for this examination.
@@ -164,7 +195,7 @@ export default function WaitingRoomPage() {
                   type="button"
                   onClick={handleStartExam}
                   disabled={!agreed || starting}
-                  className="px-6 py-2.5 rounded-lg bg-cyan-600 hover:bg-cyan-700 text-white text-sm font-semibold transition-colors disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer shadow-xs"
+                  className="px-6 py-2.5 rounded-lg bg-[#0072B1] hover:bg-[#005A8D] text-white text-sm font-semibold transition-colors disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer shadow-xs"
                 >
                   {starting
                     ? 'Starting examination...'
